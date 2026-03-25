@@ -182,3 +182,93 @@ export function buildJiraLink(baseUrl, ticketId) {
   const cleanUrl = baseUrl.replace(/\/+$/, '');
   return `${cleanUrl}/browse/${ticketId}`;
 }
+
+/**
+ * Create a REAL JIRA ticket using the JIRA REST API with environment-based auth
+ */
+export async function createRealJiraTicket(payload) {
+  const EMAIL = import.meta.env.VITE_JIRA_EMAIL;
+  const TOKEN = import.meta.env.VITE_JIRA_API_TOKEN;
+  const BASE_URL = import.meta.env.VITE_JIRA_BASE_URL;
+
+  if (!EMAIL || !TOKEN || !BASE_URL) {
+    console.error('JIRA Error: Missing environment variables');
+    throw new Error('JIRA_EMAIL, JIRA_API_TOKEN, or JIRA_BASE_URL is not set in .env');
+  }
+
+  const authHeader = `Basic ${btoa(`${EMAIL}:${TOKEN}`)}`;
+  const createUrl = `${BASE_URL.replace(/\/+$/, '')}/rest/api/3/issue`;
+
+  console.log('JIRA API CALL START');
+  console.log('Request URL:', createUrl);
+
+  const body = {
+    fields: {
+      project: { id: payload.projectId || "10034" },
+      summary: payload.summary,
+      description: {
+        type: "doc",
+        version: 1,
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              {
+                type: "text",
+                text: payload.description
+              }
+            ]
+          }
+        ]
+      },
+      issuetype: { name: payload.issueType || "Bug" },
+      priority: { name: payload.priority ? { name: payload.priority } : undefined },
+      labels: payload.labels || []
+    }
+  };
+
+  const response = await fetch(createUrl, {
+    method: 'POST',
+    headers: {
+      'Authorization': authHeader,
+      'Content-Type': 'application/json',
+      'Accept': 'application/json'
+    },
+    body: JSON.stringify(body)
+  });
+
+  const responseText = await response.text();
+  console.log('Response Status:', response.status);
+  console.log('Response Body:', responseText);
+
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403) {
+      console.error('JIRA Authentication Failed (401/403)');
+      throw new Error(`JIRA Authentication Failed: Check your EMAIL and API_TOKEN in .env`);
+    }
+    throw new Error(`Jira API Error: ${response.status} - ${responseText}`);
+  }
+
+  const data = JSON.parse(responseText);
+  const issueKey = data.key;
+
+  // Post-Creation Validation (MANDATORY)
+  const verifyUrl = `${BASE_URL.replace(/\/+$/, '')}/rest/api/3/issue/${issueKey}`;
+  console.log('Validation Call URL:', verifyUrl);
+  
+  const verifyResponse = await fetch(verifyUrl, {
+    headers: { 
+      'Authorization': authHeader, 
+      'Accept': 'application/json' 
+    }
+  });
+
+  console.log('Validation Status:', verifyResponse.status);
+  if (!verifyResponse.ok) {
+    console.error(`JIRA Validation Failed: Issue ${issueKey} not found or inaccessible`);
+    throw new Error(`Critical: Issue ${issueKey} was created but verification failed (404/Inaccessible).`);
+  }
+
+  console.log('JIRA API CALL SUCCESS:', issueKey);
+  return data;
+}

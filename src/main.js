@@ -8,7 +8,7 @@ import { analyzeInput, validateAnalysis } from './ai-engine.js';
 import { storeBug, enhanceWithLearning } from './learning-engine.js';
 import { detectDuplicates } from './duplicate-detector.js';
 import { assignEngineer } from './assignment-engine.js';
-import { prepareJiraPayload, buildJiraLink, getJiraProjectConfig, trackProjectUsage } from './jira-service.js';
+import { prepareJiraPayload, buildJiraLink, getJiraProjectConfig, trackProjectUsage, createRealJiraTicket } from './jira-service.js';
 import { generateTestCases, exportTestCasesToCSV } from './test-engine.js';
 import { renderAnalytics, renderHistory } from './analytics.js';
 import { generateCacheKey, getCachedResult, setCachedResult } from './cache.js';
@@ -234,11 +234,12 @@ function renderAssignment(analysis) {
   document.getElementById('out-assignment-reason').textContent = analysis.assignment_reason;
 }
 
-function renderJira(ticketId, jiraBaseUrl, success = true) {
+function renderJira(ticketId, jiraBaseUrl, success = true, errorMsg = '') {
   document.getElementById('result-jira').style.display = 'block';
   const successEl = document.querySelector('.jira-success');
   const failEl = document.getElementById('jira-fail-section');
   const detailsEl = document.querySelector('.jira-details');
+  const errorEl = document.getElementById('jira-error-text');
 
   if (success) {
     successEl.style.display = 'flex';
@@ -253,6 +254,10 @@ function renderJira(ticketId, jiraBaseUrl, success = true) {
     successEl.style.display = 'none';
     failEl.style.display = 'flex';
     detailsEl.style.display = 'none';
+    if (errorEl) {
+      errorEl.textContent = errorMsg || 'Ticket creation failed.';
+      errorEl.style.display = errorMsg ? 'block' : 'none';
+    }
   }
 }
 
@@ -436,7 +441,7 @@ async function runAnalysis() {
   const logs = document.getElementById('input-logs').value.trim();
   const environment = document.getElementById('input-environment').value;
   const component = document.getElementById('input-component').value;
-  const jiraBaseUrl = document.getElementById('input-jira-url').value.trim() ||
+  const jiraBaseUrl = import.meta.env.VITE_JIRA_BASE_URL || document.getElementById('input-jira-url').value.trim() ||
                       'https://jagmeetsingh0106007-1773566139171.atlassian.net';
 
   // AUTONOMOUS: Accept ANY input (screenshot-only, logs-only, description-only, or any combination)
@@ -577,21 +582,24 @@ async function runAnalysis() {
 
     // === Step 6: Validate JIRA config + Create ticket (strict BR + Bug enforce) ===
     animateProgress(6);
+    let ticketId = '';
+    let jiraSuccess = false;
+    let jiraError = '';
+
     const detectedProject = getJiraProjectConfig();
     logger.info('JIRA', `Using validated project: ${detectedProject.key} (${detectedProject.reason})`);
     const jiraPayload = prepareJiraPayload(analysis, testCases);
 
     try {
-      // Simulate JIRA creation (actual MCP handled externally)
-      const ticketNum = Math.floor(Math.random() * 900) + 100;
-      ticketId = `${detectedProject.key}-${ticketNum}`;
+      const jiraResult = await createRealJiraTicket(jiraPayload);
+      ticketId = jiraResult.key;
       jiraSuccess = true;
       trackProjectUsage(detectedProject.key);
       timer.mark('jira_complete');
     } catch (jiraErr) {
       logger.error('JIRA', 'JIRA ticket creation failed', jiraErr.message);
       jiraSuccess = false;
-      // Store locally for retry
+      jiraError = jiraErr.message;
       window._pendingJira = { payload: jiraPayload, analysis };
       timer.mark('jira_failed');
     }
@@ -602,7 +610,7 @@ async function runAnalysis() {
     completeAllSteps();
 
     // Progressive render: JIRA result
-    renderJira(ticketId, jiraBaseUrl, jiraSuccess);
+    renderJira(ticketId, jiraBaseUrl, jiraSuccess, jiraError);
     renderMeta(analysis);
     renderProcessingTime(timer);
 
