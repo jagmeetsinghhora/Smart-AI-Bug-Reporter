@@ -22,15 +22,16 @@ const PROJECT_USAGE_KEY = 'smartBugReporter_projectUsage';
 
 /**
  * Get the validated project (always returns a real, accessible project)
- * No guessing — uses only MCP-confirmed projects
+ * Enforces strict rule: Project BR, Issue Type Bug. DO NOT GUESS.
  */
-export function autoDetectProject(analysis) {
-  // Only one accessible project (BR) — always use it
-  // When more projects are available, component mapping activates
-  const project = DEFAULT_PROJECT;
+export function getJiraProjectConfig() {
+  const project = VALIDATED_PROJECTS.find(p => p.key === 'BR');
+  if (!project) throw new Error("Validation Error: Project BR not found in allowed configuration");
+  if (!project.bugIssueTypeId) throw new Error("Validation Error: Issue type 'Bug' cannot be verified in configuration");
+
   return {
     ...project,
-    reason: `Validated JIRA project: ${project.name} (${project.key})`,
+    reason: `Strictly enforced JIRA project: ${project.name} (${project.key})`,
   };
 }
 
@@ -152,17 +153,19 @@ function mapPriorityToJira(priority) {
 }
 
 /**
- * Prepare JIRA payload using VALIDATED project key BR
+ * Prepare JIRA payload using STRICT rules (Project: BR, Issue Type: Bug)
  */
 export function prepareJiraPayload(analysis, testCases) {
-  const project = DEFAULT_PROJECT;
+  // 3. Before creating ticket: Validate project and issue type exist
+  const project = getJiraProjectConfig();
 
+  // 4. Always create tickets as Project: BR, Issue Type: Bug
   return {
-    projectKey: project.key,
+    projectKey: 'BR',        // Rule 1: Use project key BR
     projectId: project.id,
     projectName: project.name,
-    issueTypeId: project.bugIssueTypeId,
-    issueType: 'Bug',
+    issueTypeId: project.bugIssueTypeId, 
+    issueType: 'Bug',        // Rule 2: Use issue type Bug (NOT Story)
     summary: `[AI] ${analysis.title}`,
     description: formatJiraDescription(analysis, testCases),
     priority: mapPriorityToJira(analysis.priority),

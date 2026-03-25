@@ -8,7 +8,7 @@ import { analyzeInput, validateAnalysis } from './ai-engine.js';
 import { storeBug, enhanceWithLearning } from './learning-engine.js';
 import { detectDuplicates } from './duplicate-detector.js';
 import { assignEngineer } from './assignment-engine.js';
-import { prepareJiraPayload, buildJiraLink, autoDetectProject, trackProjectUsage } from './jira-service.js';
+import { prepareJiraPayload, buildJiraLink, getJiraProjectConfig, trackProjectUsage } from './jira-service.js';
 import { generateTestCases, exportTestCasesToCSV } from './test-engine.js';
 import { renderAnalytics, renderHistory } from './analytics.js';
 import { generateCacheKey, getCachedResult, setCachedResult } from './cache.js';
@@ -575,9 +575,9 @@ async function runAnalysis() {
     renderTestCases(testCases, analysis.title);
     logger.info('TestEngine', `Generated ${testCases.length} test cases`);
 
-    // === Step 6: Auto-detect JIRA project + Create ticket (validated BR project) ===
+    // === Step 6: Validate JIRA config + Create ticket (strict BR + Bug enforce) ===
     animateProgress(6);
-    const detectedProject = autoDetectProject(analysis);
+    const detectedProject = getJiraProjectConfig();
     logger.info('JIRA', `Using validated project: ${detectedProject.key} (${detectedProject.reason})`);
     const jiraPayload = prepareJiraPayload(analysis, testCases);
 
