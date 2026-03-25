@@ -1,22 +1,90 @@
 // ============================================
-// JIRA Integration Service
+// JIRA Integration Service — Production Fix
+// Uses REAL validated project: BR (Bugs Reported)
 // ============================================
 
+// VALIDATED JIRA projects from MCP — fetched 2026-03-25
+const VALIDATED_PROJECTS = [
+  {
+    key: 'BR',
+    name: 'Bugs Reported',
+    id: '10034',
+    bugIssueTypeId: '10043',   // Bug issue type
+    taskIssueTypeId: '10041',  // Task issue type
+    cloudId: 'abbf407c-4f66-4479-8fed-c5586d875957',
+  },
+];
+
+const DEFAULT_PROJECT = VALIDATED_PROJECTS[0];
+
+// Track project usage for learning
+const PROJECT_USAGE_KEY = 'smartBugReporter_projectUsage';
+
 /**
- * Creates a JIRA ticket description in ADF-like markdown format
+ * Get the validated project (always returns a real, accessible project)
+ * No guessing — uses only MCP-confirmed projects
  */
-function formatJiraDescription(analysis) {
+export function autoDetectProject(analysis) {
+  // Only one accessible project (BR) — always use it
+  // When more projects are available, component mapping activates
+  const project = DEFAULT_PROJECT;
+  return {
+    ...project,
+    reason: `Validated JIRA project: ${project.name} (${project.key})`,
+  };
+}
+
+/**
+ * Track project usage for future learning
+ */
+export function trackProjectUsage(projectKey) {
+  try {
+    const usage = JSON.parse(localStorage.getItem(PROJECT_USAGE_KEY) || '{}');
+    usage[projectKey] = (usage[projectKey] || 0) + 1;
+    localStorage.setItem(PROJECT_USAGE_KEY, JSON.stringify(usage));
+  } catch { /* ignore */ }
+}
+
+/**
+ * Build full JIRA ticket description with mandatory RCA section
+ */
+function formatJiraDescription(analysis, testCases) {
   const lines = [];
 
-  lines.push(`## Summary`);
-  lines.push(analysis.summary || 'No summary provided');
+  lines.push(`## 🐛 Summary`);
+  lines.push(analysis.summary || 'AI-detected issue — see analysis below.');
+  lines.push('');
+  lines.push(`*🤖 AI detected the issue based on available data — Analysis performed using available input*`);
   lines.push('');
 
+  // ===== ROOT CAUSE ANALYSIS — ALWAYS PROMINENT =====
+  lines.push(`## 🔍 Root Cause Analysis`);
+  lines.push('');
+
+  const rcaReason = analysis.rca?.reason || 'RCA cannot be determined from available data';
+  const confidence = Math.round((analysis.rca?.confidence || 0) * 100);
+  const confidenceLevel = analysis.confidence_level || 'Unknown';
+
+  lines.push(`**Root Cause:** ${rcaReason}`);
+  lines.push('');
+  lines.push(`**Confidence:** ${confidence}% — ${confidenceLevel}`);
+  lines.push('');
+  lines.push(`**Affected Component:** ${analysis.rca?.component || analysis.category || 'Unknown'}`);
+  lines.push('');
+
+  if (analysis.rca?.evidence && analysis.rca.evidence.length > 0) {
+    lines.push(`**Evidence from Logs/Input:**`);
+    analysis.rca.evidence.forEach(e => lines.push(`- \`${e}\``));
+    lines.push('');
+  } else {
+    lines.push(`**Evidence:** Analysis based on visual data / description — no log evidence available`);
+    lines.push('');
+  }
+
+  // ===== STEPS TO REPRODUCE =====
   if (analysis.reproduction_steps && analysis.reproduction_steps.length > 0) {
     lines.push(`## Steps to Reproduce`);
-    analysis.reproduction_steps.forEach((step, i) => {
-      lines.push(`${i + 1}. ${step}`);
-    });
+    analysis.reproduction_steps.forEach((step, i) => lines.push(`${i + 1}. ${step}`));
     lines.push('');
   }
 
@@ -25,72 +93,87 @@ function formatJiraDescription(analysis) {
   lines.push('');
 
   lines.push(`## Actual Behavior`);
-  lines.push(analysis.actual_behavior || 'See bug report');
+  lines.push(analysis.actual_behavior || 'Unexpected behavior detected');
   lines.push('');
 
-  lines.push(`## Root Cause Analysis`);
-  lines.push(`- **Component:** ${analysis.rca?.component || 'Unknown'}`);
-  lines.push(`- **Reason:** ${analysis.rca?.reason || 'Under investigation'}`);
-  lines.push(`- **Confidence:** ${Math.round((analysis.rca?.confidence || 0) * 100)}% (${analysis.confidence_level || 'Unknown'})`);
-  if (analysis.rca?.evidence && analysis.rca.evidence.length > 0) {
-    lines.push(`- **Evidence:**`);
-    analysis.rca.evidence.forEach(e => lines.push(`  - \`${e}\``));
-  }
-  lines.push('');
-
-  lines.push(`## Fix Suggestion`);
-  lines.push(analysis.fix_suggestion || 'No suggestion available');
+  // ===== FIX SUGGESTION =====
+  lines.push(`## 🛠 Fix Suggestion`);
+  lines.push(analysis.fix_suggestion || 'Review the affected component and add appropriate error handling.');
   lines.push('');
 
   lines.push(`## Debug Hint`);
-  lines.push(analysis.debug_hint || 'Enable debug logging');
+  lines.push(analysis.debug_hint || 'Enable debug logging and reproduce the issue.');
   lines.push('');
 
-  if (analysis.assumptions && analysis.assumptions.length > 0) {
-    lines.push(`## Assumptions`);
-    analysis.assumptions.forEach(a => lines.push(`- ${a}`));
+  // ===== TEST CASES SUMMARY =====
+  if (testCases && testCases.length > 0) {
+    lines.push(`## 🧪 Test Cases (${testCases.length} generated)`);
+    lines.push('');
+    const positive = testCases.filter(t => t.type === 'Positive');
+    const negative = testCases.filter(t => t.type === 'Negative');
+    const edge = testCases.filter(t => t.type === 'Edge');
+
+    if (positive.length) {
+      lines.push(`**Positive (${positive.length}):**`);
+      positive.forEach(t => lines.push(`- [${t.id}] ${t.title}`));
+      lines.push('');
+    }
+    if (negative.length) {
+      lines.push(`**Negative (${negative.length}):**`);
+      negative.forEach(t => lines.push(`- [${t.id}] ${t.title}`));
+      lines.push('');
+    }
+    if (edge.length) {
+      lines.push(`**Edge Cases (${edge.length}):**`);
+      edge.forEach(t => lines.push(`- [${t.id}] ${t.title}`));
+      lines.push('');
+    }
+  }
+
+  // ===== MISSING INFO =====
+  if (analysis.missing_information && analysis.missing_information.length > 0) {
+    lines.push(`## ℹ️ Missing Information`);
+    analysis.missing_information.forEach(m => lines.push(`- ${m}`));
     lines.push('');
   }
 
   lines.push('---');
-  lines.push('*Generated by Smart AI Bug Reporter v4.0*');
+  lines.push(`*Generated by Smart AI Bug Reporter v5.0 — Project: ${DEFAULT_PROJECT.name}*`);
 
   return lines.join('\n');
 }
 
 /**
- * Map severity to JIRA priority
+ * Map internal priority to JIRA priority name
  */
 function mapPriorityToJira(priority) {
-  const map = {
-    'P0': 'Highest',
-    'P1': 'High',
-    'P2': 'Medium',
-    'P3': 'Low'
-  };
+  const map = { 'P0': 'Highest', 'P1': 'High', 'P2': 'Medium', 'P3': 'Low' };
   return map[priority] || 'Medium';
 }
 
 /**
- * Placeholder for JIRA ticket creation
- * In the real app, this will be handled by MCP tools from the main orchestrator
- * Returns mock data for UI display; actual JIRA creation happens via MCP
+ * Prepare JIRA payload using VALIDATED project key BR
  */
-export function prepareJiraPayload(analysis) {
+export function prepareJiraPayload(analysis, testCases) {
+  const project = DEFAULT_PROJECT;
+
   return {
-    projectKey: 'KAN',
+    projectKey: project.key,
+    projectId: project.id,
+    projectName: project.name,
+    issueTypeId: project.bugIssueTypeId,
     issueType: 'Bug',
-    summary: analysis.title,
-    description: formatJiraDescription(analysis),
+    summary: `[AI] ${analysis.title}`,
+    description: formatJiraDescription(analysis, testCases),
     priority: mapPriorityToJira(analysis.priority),
     labels: [analysis.category, analysis.severity?.toLowerCase(), 'ai-reported'].filter(Boolean),
     assignee: analysis.assigned_engineer,
-    severity: analysis.severity
+    severity: analysis.severity,
   };
 }
 
 /**
- * Build a JIRA link from base URL and ticket ID
+ * Build a JIRA browse link
  */
 export function buildJiraLink(baseUrl, ticketId) {
   const cleanUrl = baseUrl.replace(/\/+$/, '');
