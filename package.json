@@ -1,0 +1,15 @@
+{
+  "name": "smart-ai-bug-reporter",
+  "version": "4.0.0",
+  "private": true,
+  "description": "AI-powered bug reporting system with RCA, duplicate detection, auto-assignment, and JIRA integration",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host --port 3000",
+    "build": "vite build",
+    "preview": "vite preview --port 3000"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

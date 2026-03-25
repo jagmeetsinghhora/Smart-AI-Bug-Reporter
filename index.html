@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart AI Bug Reporter — Intelligent Bug Analysis & JIRA Integration</title>
+  <meta name="description" content="AI-powered bug reporting system with Root Cause Analysis, duplicate detection, auto-assignment, and JIRA integration.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-content">
+        <div class="logo">
+          <span class="logo-icon">🧠</span>
+          <h1>Smart AI Bug Reporter</h1>
+          <span class="badge beta">v4.0</span>
+        </div>
+        <nav class="header-nav">
+          <button class="nav-btn active" data-tab="reporter" id="nav-reporter">🐞 Reporter</button>
+          <button class="nav-btn" data-tab="analytics" id="nav-analytics">📊 Analytics</button>
+          <button class="nav-btn" data-tab="history" id="nav-history">📜 History</button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+
+      <!-- ==================== REPORTER TAB ==================== -->
+      <section id="tab-reporter" class="tab-content active">
+        <div class="two-column">
+
+          <!-- LEFT: Input Section -->
+          <div class="column input-column">
+            <div class="card glass-card">
+              <div class="card-header">
+                <h2>🧠 Report a Bug</h2>
+                <p class="hint">💡 Logs improve RCA accuracy significantly</p>
+              </div>
+
+              <form id="bug-form" autocomplete="off">
+                <div class="form-group">
+                  <label for="input-description">Describe the Issue <span class="required">*</span></label>
+                  <textarea id="input-description" placeholder="e.g., Users are unable to complete checkout after adding items to cart. The page crashes after clicking 'Pay Now'..." rows="4"></textarea>
+                </div>
+
+                <div class="form-group">
+                  <label for="input-logs">Paste Logs <span class="recommended">(recommended)</span></label>
+                  <textarea id="input-logs" placeholder="Paste error logs, stack traces, CI/CD failure output here..." rows="6" class="code-input"></textarea>
+                </div>
+
+                <div class="form-group">
+                  <label for="input-screenshot">Upload Screenshot</label>
+                  <div class="file-upload" id="screenshot-dropzone">
+                    <input type="file" id="input-screenshot" accept="image/*" hidden>
+                    <div class="upload-placeholder" id="upload-placeholder">
+                      <span class="upload-icon">📸</span>
+                      <span>Click or drag screenshot here</span>
+                    </div>
+                    <img id="screenshot-preview" class="hidden" alt="Screenshot preview">
+                  </div>
+                </div>
+
+                <div class="form-row">
+                  <div class="form-group half">
+                    <label for="input-environment">Environment</label>
+                    <select id="input-environment">
+                      <option value="">Select environment</option>
+                      <option value="production">Production</option>
+                      <option value="staging">Staging</option>
+                      <option value="development">Development</option>
+                      <option value="ci-cd">CI/CD Pipeline</option>
+                      <option value="local">Local</option>
+                    </select>
+                  </div>
+                  <div class="form-group half">
+                    <label for="input-component">Component</label>
+                    <select id="input-component">
+                      <option value="">Auto-detect</option>
+                      <option value="frontend">Frontend</option>
+                      <option value="backend">Backend</option>
+                      <option value="api">API</option>
+                      <option value="database">Database</option>
+                      <option value="auth">Authentication</option>
+                      <option value="payment">Payment</option>
+                      <option value="infra">Infrastructure</option>
+                      <option value="mobile">Mobile</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="input-jira-url">JIRA Base URL</label>
+                  <input type="url" id="input-jira-url" value="https://jagmeetsingh0106007-1773566139171.atlassian.net" placeholder="https://your-org.atlassian.net">
+                </div>
+
+                <button type="submit" class="btn-primary btn-analyze" id="btn-analyze">
+                  <span class="btn-text">⚡ Analyze & Create Ticket</span>
+                  <span class="btn-loading hidden">
+                    <span class="spinner"></span> Analyzing...
+                  </span>
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <!-- RIGHT: Output Section -->
+          <div class="column output-column">
+
+            <!-- Progress Flow -->
+            <div class="card glass-card" id="progress-card" style="display:none;">
+              <h3>⚡ Analysis Progress</h3>
+              <div class="progress-steps" id="progress-steps">
+                <div class="step" data-step="1"><span class="step-icon">🔍</span><span class="step-text">Analyzing Inputs</span><span class="step-status"></span></div>
+                <div class="step" data-step="2"><span class="step-icon">🧠</span><span class="step-text">Performing RCA</span><span class="step-status"></span></div>
+                <div class="step" data-step="3"><span class="step-icon">🔁</span><span class="step-text">Checking Duplicates</span><span class="step-status"></span></div>
+                <div class="step" data-step="4"><span class="step-icon">🧠</span><span class="step-text">Learning from Past Bugs</span><span class="step-status"></span></div>
+                <div class="step" data-step="5"><span class="step-icon">👤</span><span class="step-text">Assigning Engineer</span><span class="step-status"></span></div>
+                <div class="step" data-step="6"><span class="step-icon">📝</span><span class="step-text">Creating JIRA Ticket</span><span class="step-status"></span></div>
+                <div class="step" data-step="7"><span class="step-icon">✅</span><span class="step-text">Done</span><span class="step-status"></span></div>
+              </div>
+            </div>
+
+            <!-- Bug Summary -->
+            <div class="card glass-card" id="result-summary" style="display:none;">
+              <h3>🐞 Bug Summary</h3>
+              <div class="summary-grid">
+                <div class="summary-item"><label>Title</label><span id="out-title"></span></div>
+                <div class="summary-item"><label>Severity</label><span id="out-severity" class="badge"></span></div>
+                <div class="summary-item"><label>Priority</label><span id="out-priority" class="badge"></span></div>
+                <div class="summary-item"><label>Category</label><span id="out-category"></span></div>
+                <div class="summary-item"><label>Layer</label><span id="out-layer"></span></div>
+              </div>
+              <div class="summary-description" id="out-summary-text"></div>
+            </div>
+
+            <!-- RCA -->
+            <div class="card glass-card" id="result-rca" style="display:none;">
+              <h3>🔍 Root Cause Analysis</h3>
+              <div class="rca-content">
+                <div class="rca-explanation" id="out-rca-reason"></div>
+                <div class="rca-meta">
+                  <div class="confidence-meter">
+                    <label>Confidence</label>
+                    <div class="meter-bar"><div class="meter-fill" id="out-confidence-bar"></div></div>
+                    <span id="out-confidence-text" class="confidence-label"></span>
+                  </div>
+                  <div class="rca-component"><label>Component</label><span id="out-rca-component"></span></div>
+                </div>
+                <div class="evidence-section">
+                  <label>Evidence</label>
+                  <ul id="out-evidence"></ul>
+                </div>
+              </div>
+            </div>
+
+            <!-- Duplicates -->
+            <div class="card glass-card" id="result-duplicates" style="display:none;">
+              <h3>🔁 Duplicate Detection</h3>
+              <div id="out-duplicates"></div>
+            </div>
+
+            <!-- Fix Suggestion -->
+            <div class="card glass-card" id="result-fix" style="display:none;">
+              <h3>🛠 Fix Suggestion</h3>
+              <div class="fix-content">
+                <div class="fix-action" id="out-fix"></div>
+                <div class="debug-hint"><label>Debug Hint</label><span id="out-debug-hint"></span></div>
+              </div>
+            </div>
+
+            <!-- Auto Assignment -->
+            <div class="card glass-card" id="result-assignment" style="display:none;">
+              <h3>👤 Auto Assignment</h3>
+              <div class="assignment-content">
+                <div class="assigned-engineer">
+                  <span class="engineer-avatar">👨‍💻</span>
+                  <div>
+                    <span class="engineer-name" id="out-engineer"></span>
+                    <span class="assignment-reason" id="out-assignment-reason"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- JIRA Result -->
+            <div class="card glass-card" id="result-jira" style="display:none;">
+              <h3>🔗 JIRA Integration</h3>
+              <div class="jira-result">
+                <div class="jira-success">
+                  <span class="jira-check">✅</span>
+                  <span>Ticket Created</span>
+                </div>
+                <div class="jira-details">
+                  <div><label>Ticket ID</label><span id="out-jira-id"></span></div>
+                  <div><label>Link</label><a id="out-jira-link" href="#" target="_blank" rel="noopener">Open in JIRA →</a></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Assumptions & Missing Info -->
+            <div class="card glass-card" id="result-meta" style="display:none;">
+              <h3>📋 Additional Info</h3>
+              <div class="meta-section">
+                <div id="out-assumptions-section">
+                  <label>Assumptions</label>
+                  <ul id="out-assumptions"></ul>
+                </div>
+                <div id="out-missing-section">
+                  <label>Missing Information</label>
+                  <ul id="out-missing"></ul>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ANALYTICS TAB ==================== -->
+      <section id="tab-analytics" class="tab-content">
+        <div class="analytics-grid">
+          <div class="card glass-card stat-card">
+            <div class="stat-number" id="stat-total">0</div>
+            <div class="stat-label">Total Bugs</div>
+          </div>
+          <div class="card glass-card stat-card">
+            <div class="stat-number" id="stat-critical">0</div>
+            <div class="stat-label">Critical</div>
+          </div>
+          <div class="card glass-card stat-card">
+            <div class="stat-number" id="stat-high">0</div>
+            <div class="stat-label">High</div>
+          </div>
+          <div class="card glass-card stat-card">
+            <div class="stat-number" id="stat-resolved">0</div>
+            <div class="stat-label">Resolved</div>
+          </div>
+
+          <div class="card glass-card chart-card wide">
+            <h3>📊 Bugs by Severity</h3>
+            <div class="chart-bars" id="chart-severity"></div>
+          </div>
+
+          <div class="card glass-card chart-card wide">
+            <h3>📊 Bugs by Component</h3>
+            <div class="chart-bars" id="chart-component"></div>
+          </div>
+
+          <div class="card glass-card chart-card wide">
+            <h3>🧠 Most Common Root Causes</h3>
+            <div class="rca-list" id="chart-rca"></div>
+          </div>
+
+          <div class="card glass-card chart-card wide">
+            <h3>👤 Engineer Workload</h3>
+            <div class="chart-bars" id="chart-workload"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== HISTORY TAB ==================== -->
+      <section id="tab-history" class="tab-content">
+        <div class="card glass-card">
+          <h3>📜 Bug History</h3>
+          <div class="history-table-wrap">
+            <table class="history-table" id="history-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Title</th>
+                  <th>Severity</th>
+                  <th>Component</th>
+                  <th>Engineer</th>
+                  <th>JIRA</th>
+                  <th>Confidence</th>
+                </tr>
+              </thead>
+              <tbody id="history-body"></tbody>
+            </table>
+            <div class="empty-state" id="history-empty">No bugs reported yet. Start by analyzing your first bug!</div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <p>Smart AI Bug Reporter v4.0 — Powered by AI • JIRA Integration • Self-Learning Engine</p>
+    </footer>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
